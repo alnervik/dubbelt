@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Dubbelspelet!</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Gabarito:wght@400;700;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #1a1040;
+    --card: #2a1860;
+    --pink: #ff6b9d;
+    --yellow: #ffd166;
+    --green: #06d6a0;
+    --blue: #118ab2;
+    --purple: #a855f7;
+    --orange: #ff8c42;
+    --red: #ef476f;
+    --white: #f0e6ff;
+  }
+
+  body {
+    font-family: 'Fredoka', sans-serif;
+    background: var(--bg);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+    color: var(--white);
+    position: relative;
+  }
+
+  /* Floating background stars */
+  .stars {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+  .star {
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    background: var(--yellow);
+    border-radius: 50%;
+    animation: twinkle 2s ease-in-out infinite alternate;
+  }
+  @keyframes twinkle {
+    0% { opacity: 0.2; transform: scale(0.8); }
+    100% { opacity: 1; transform: scale(1.2); }
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 520px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 10px;
+  }
+  .header h1 {
+    font-family: 'Gabarito', sans-serif;
+    font-size: 2.6rem;
+    font-weight: 900;
+    background: linear-gradient(135deg, var(--yellow), var(--pink), var(--purple));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    filter: drop-shadow(0 2px 8px rgba(168, 85, 247, 0.4));
+    letter-spacing: -1px;
+  }
+  .level-badge {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 5px 18px;
+    border-radius: 30px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  .level-1 { background: linear-gradient(135deg, var(--blue), var(--purple)); }
+  .level-2 { background: linear-gradient(135deg, var(--orange), var(--red)); }
+
+  /* Progress bar */
+  .progress-area {
+    width: 100%;
+    margin: 12px 0 18px;
+  }
+  .progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.85rem;
+    margin-bottom: 5px;
+    opacity: 0.85;
+  }
+  .progress-bar {
+    width: 100%;
+    height: 16px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 10px;
+    overflow: hidden;
+    position: relative;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 10px;
+    background: linear-gradient(90deg, var(--green), var(--yellow));
+    transition: width 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    position: relative;
+  }
+  .progress-fill::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+    animation: shimmer 2s infinite;
+  }
+  @keyframes shimmer {
+    0% { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+
+  /* Score row */
+  .score-row {
+    display: flex;
+    gap: 14px;
+    margin-bottom: 16px;
+    width: 100%;
+  }
+  .score-box {
+    flex: 1;
+    text-align: center;
+    padding: 10px 8px;
+    border-radius: 16px;
+    background: rgba(255,255,255,0.06);
+    border: 2px solid rgba(255,255,255,0.08);
+  }
+  .score-box .num {
+    font-family: 'Gabarito', sans-serif;
+    font-size: 1.8rem;
+    font-weight: 900;
+  }
+  .score-box .lbl {
+    font-size: 0.72rem;
+    opacity: 0.65;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .streak-num { color: var(--yellow); }
+  .correct-num { color: var(--green); }
+
+  /* Question card */
+  .question-card {
+    width: 100%;
+    background: var(--card);
+    border-radius: 28px;
+    padding: 30px 24px;
+    text-align: center;
+    border: 3px solid rgba(255,255,255,0.08);
+    box-shadow: 0 12px 40px rgba(0,0,0,0.3);
+    position: relative;
+    overflow: hidden;
+  }
+  .question-card::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(circle at 30% 30%, rgba(168, 85, 247, 0.08), transparent 50%);
+    pointer-events: none;
+  }
+
+  .question-emoji {
+    font-size: 3rem;
+    margin-bottom: 10px;
+    animation: bounce 2s ease-in-out infinite;
+  }
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+
+  .question-text {
+    font-family: 'Gabarito', sans-serif;
+    font-size: 3.2rem;
+    font-weight: 900;
+    margin: 10px 0 24px;
+    letter-spacing: 2px;
+  }
+  .question-text .plus { color: var(--pink); }
+  .question-text .equals { color: var(--yellow); }
+  .question-text .qmark { color: var(--purple); animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  /* Answer buttons */
+  .answers {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    width: 100%;
+  }
+  .answer-btn {
+    font-family: 'Gabarito', sans-serif;
+    font-size: 2rem;
+    font-weight: 900;
+    padding: 18px 10px;
+    border: none;
+    border-radius: 18px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    color: white;
+    position: relative;
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .answer-btn:active {
+    transform: scale(0.95);
+  }
+  .answer-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(255,255,255,0.15) 0%, transparent 50%);
+    pointer-events: none;
+    border-radius: 18px;
+  }
+
+  .btn-color-0 { background: linear-gradient(145deg, #ef476f, #d63060); box-shadow: 0 6px 0 #b02050, 0 8px 20px rgba(239,71,111,0.3); }
+  .btn-color-1 { background: linear-gradient(145deg, #118ab2, #0d7a9e); box-shadow: 0 6px 0 #096a8a, 0 8px 20px rgba(17,138,178,0.3); }
+  .btn-color-2 { background: linear-gradient(145deg, #a855f7, #9333ea); box-shadow: 0 6px 0 #7e22ce, 0 8px 20px rgba(168,85,247,0.3); }
+  .btn-color-3 { background: linear-gradient(145deg, #ff8c42, #f07030); box-shadow: 0 6px 0 #d06020, 0 8px 20px rgba(255,140,66,0.3); }
+
+  .answer-btn:active.btn-color-0 { box-shadow: 0 2px 0 #b02050; transform: translateY(4px) scale(0.98); }
+  .answer-btn:active.btn-color-1 { box-shadow: 0 2px 0 #096a8a; transform: translateY(4px) scale(0.98); }
+  .answer-btn:active.btn-color-2 { box-shadow: 0 2px 0 #7e22ce; transform: translateY(4px) scale(0.98); }
+  .answer-btn:active.btn-color-3 { box-shadow: 0 2px 0 #d06020; transform: translateY(4px) scale(0.98); }
+
+  .answer-btn.correct-flash {
+    animation: correctPop 0.5s ease;
+    background: linear-gradient(145deg, var(--green), #05b88a) !important;
+    box-shadow: 0 6px 0 #049a72, 0 8px 30px rgba(6,214,160,0.5) !important;
+  }
+  @keyframes correctPop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.12); }
+    100% { transform: scale(1); }
+  }
+
+  .answer-btn.wrong-flash {
+    animation: wrongShake 0.5s ease;
+    opacity: 0.5;
+  }
+  @keyframes wrongShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-10px); }
+    40% { transform: translateX(10px); }
+    60% { transform: translateX(-6px); }
+    80% { transform: translateX(6px); }
+  }
+
+  .answer-btn:disabled {
+    pointer-events: none;
+  }
+
+  /* Feedback overlay */
+  .feedback {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .feedback.show { opacity: 1; }
+  .feedback-text {
+    font-family: 'Gabarito', sans-serif;
+    font-size: 4rem;
+    font-weight: 900;
+    text-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    animation: feedbackPop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes feedbackPop {
+    0% { transform: scale(0) rotate(-10deg); opacity: 0; }
+    60% { transform: scale(1.2) rotate(3deg); }
+    100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  }
+
+  /* Level up overlay */
+  .level-up-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(26, 16, 64, 0.95);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s;
+  }
+  .level-up-overlay.show {
+    opacity: 1;
+    pointer-events: all;
+  }
+  .level-up-overlay h2 {
+    font-family: 'Gabarito', sans-serif;
+    font-size: 2.2rem;
+    font-weight: 900;
+    background: linear-gradient(135deg, var(--yellow), var(--orange));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: feedbackPop 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+    text-align: center;
+  }
+  .level-up-overlay .big-emoji {
+    font-size: 5rem;
+    margin-bottom: 16px;
+    animation: bounce 1s ease-in-out infinite;
+  }
+  .level-up-overlay p {
+    margin-top: 10px;
+    font-size: 1.1rem;
+    opacity: 0.8;
+    text-align: center;
+  }
+  .level-up-btn {
+    margin-top: 28px;
+    font-family: 'Fredoka', sans-serif;
+    font-size: 1.2rem;
+    font-weight: 600;
+    padding: 14px 40px;
+    border: none;
+    border-radius: 16px;
+    background: linear-gradient(135deg, var(--orange), var(--red));
+    color: white;
+    cursor: pointer;
+    box-shadow: 0 6px 0 #c0392b, 0 8px 20px rgba(239,71,111,0.3);
+    transition: transform 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .level-up-btn:active {
+    transform: translateY(4px);
+    box-shadow: 0 2px 0 #c0392b;
+  }
+
+  /* Confetti */
+  .confetti-container {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 300;
+    overflow: hidden;
+  }
+  .confetti {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    top: -20px;
+    animation: confettiFall linear forwards;
+  }
+  @keyframes confettiFall {
+    0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+  }
+
+  /* Dots visualization */
+  .dots-display {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    margin: 8px 0 12px;
+    min-height: 50px;
+    align-items: center;
+  }
+  .dot-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: center;
+    max-width: 100px;
+  }
+  .dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    animation: dotAppear 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+  .dot-left { background: var(--pink); }
+  .dot-right { background: var(--blue); }
+  @keyframes dotAppear {
+    0% { transform: scale(0); }
+    100% { transform: scale(1); }
+  }
+  .dot-plus {
+    font-family: 'Gabarito', sans-serif;
+    font-size: 2rem;
+    font-weight: 900;
+    color: var(--yellow);
+    align-self: center;
+  }
+
+  /* Start screen */
+  .start-screen {
+    text-align: center;
+    padding: 40px 20px;
+  }
+  .start-screen h2 {
+    font-family: 'Gabarito', sans-serif;
+    font-size: 1.8rem;
+    margin: 20px 0 10px;
+  }
+  .start-screen p {
+    font-size: 1rem;
+    opacity: 0.75;
+    margin-bottom: 30px;
+    line-height: 1.6;
+  }
+  .start-btn {
+    font-family: 'Fredoka', sans-serif;
+    font-size: 1.3rem;
+    font-weight: 700;
+    padding: 16px 50px;
+    border: none;
+    border-radius: 18px;
+    background: linear-gradient(135deg, var(--green), #05b88a);
+    color: white;
+    cursor: pointer;
+    box-shadow: 0 6px 0 #049a72, 0 8px 20px rgba(6,214,160,0.3);
+    transition: transform 0.15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .start-btn:active {
+    transform: translateY(4px);
+    box-shadow: 0 2px 0 #049a72;
+  }
+
+  /* Reset button */
+  .reset-btn {
+    margin-top: 18px;
+    font-family: 'Fredoka', sans-serif;
+    font-size: 0.85rem;
+    padding: 8px 20px;
+    border: 2px solid rgba(255,255,255,0.15);
+    border-radius: 12px;
+    background: transparent;
+    color: rgba(255,255,255,0.5);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .reset-btn:active { background: rgba(255,255,255,0.05); }
+
+  /* Completed screen */
+  .completed-screen {
+    text-align: center;
+    padding: 30px 20px;
+  }
+  .completed-screen .big-emoji { font-size: 4rem; margin-bottom: 10px; }
+  .completed-screen h2 {
+    font-family: 'Gabarito', sans-serif;
+    font-size: 2rem;
+    background: linear-gradient(135deg, var(--yellow), var(--green));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .completed-screen p {
+    margin: 12px 0;
+    opacity: 0.8;
+    line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+
+<div class="stars" id="stars"></div>
+
+<div class="container">
+  <div class="header">
+    <h1>Dubbelspelet!</h1>
+    <div class="level-badge level-1" id="levelBadge">⭐ Nivå 1 — Dubblor 1–5</div>
+  </div>
+
+  <!-- Start screen -->
+  <div id="startScreen" class="start-screen">
+    <div style="font-size:5rem; margin-bottom:10px;">🎲🎲</div>
+    <h2>Kan du dubblorna?</h2>
+    <p>Dubbelt betyder samma tal <strong>två gånger</strong>!<br>
+    T.ex. 3 + 3 = 6</p>
+    <button class="start-btn" onclick="startGame()">Kör igång! 🚀</button>
+  </div>
+
+  <!-- Game area -->
+  <div id="gameArea" style="display:none; width:100%;">
+    <div class="progress-area">
+      <div class="progress-label">
+        <span id="progressLabel">Rätt till nästa nivå</span>
+        <span id="progressCount">0 / 8</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progressFill" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div class="score-row">
+      <div class="score-box">
+        <div class="num streak-num" id="streakNum">0</div>
+        <div class="lbl">Svit 🔥</div>
+      </div>
+      <div class="score-box">
+        <div class="num correct-num" id="correctNum">0</div>
+        <div class="lbl">Rätt ✅</div>
+      </div>
+    </div>
+
+    <div class="question-card" id="questionCard">
+      <div class="question-emoji" id="questionEmoji">🤔</div>
+      <div class="dots-display" id="dotsDisplay"></div>
+      <div class="question-text" id="questionText">
+        <span id="qNum">3</span> <span class="plus">+</span> <span id="qNum2">3</span> <span class="equals">=</span> <span class="qmark" id="qMark">?</span>
+      </div>
+      <div class="answers" id="answersGrid"></div>
+    </div>
+
+    <button class="reset-btn" onclick="resetGame()">🔄 Börja om</button>
+  </div>
+
+  <!-- Completed screen -->
+  <div id="completedScreen" class="completed-screen" style="display:none;">
+    <div class="big-emoji">🏆</div>
+    <h2>Grattis, du kan dubblorna!</h2>
+    <p>Du har klarat alla dubblor 1–10! 🎉<br>Du är en riktig dubbelkung!</p>
+    <button class="start-btn" onclick="resetGame()" style="margin-top:20px;">Spela igen! 🔄</button>
+  </div>
+</div>
+
+<!-- Feedback -->
+<div class="feedback" id="feedback">
+  <div class="feedback-text" id="feedbackText"></div>
+</div>
+
+<!-- Level up overlay -->
+<div class="level-up-overlay" id="levelUpOverlay">
+  <div class="big-emoji">🎉</div>
+  <h2>Nivå 2 upplåst!</h2>
+  <p>Nu kör vi dubblor 1–10!<br>Du fixar det! 💪</p>
+  <button class="level-up-btn" onclick="goLevel2()">Kör vidare! 🚀</button>
+</div>
+
+<!-- Confetti container -->
+<div class="confetti-container" id="confettiContainer"></div>
+
+<script>
+  // --- Stars background ---
+  const starsEl = document.getElementById('stars');
+  for (let i = 0; i < 50; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    s.style.left = Math.random() * 100 + '%';
+    s.style.top = Math.random() * 100 + '%';
+    s.style.animationDelay = (Math.random() * 3) + 's';
+    s.style.width = s.style.height = (3 + Math.random() * 5) + 'px';
+    starsEl.appendChild(s);
+  }
+
+  // --- Game state ---
+  let level = 1;
+  let correctCount = 0;
+  let streak = 0;
+  let totalCorrect = 0;
+  let currentAnswer = 0;
+  let currentNum = 0;
+  let answering = false;
+  const LEVEL_UP_THRESHOLD = 8;
+  const LEVEL_2_COMPLETE = 10;
+
+  const emojis = {
+    think: ['🤔', '🧐', '🤓', '💭', '🎯'],
+    happy: ['🥳', '🎉', '😄', '🌟', '⭐', '💪', '👏', '🔥', '💥', '✨'],
+    wrong: ['🤭', '😅', '💪', '🙃']
+  };
+
+  const correctPhrases = ['Rätt!', 'Snyggt!', 'Woho!', 'Toppen!', 'Najs!', 'Yes!', 'Bra!', 'Grym!', 'Perfekt!', 'Wow!'];
+  const wrongPhrases = ['Nästan!', 'Ojdå!', 'Försök igen!', 'Nära!'];
+
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+  function startGame() {
+    document.getElementById('startScreen').style.display = 'none';
+    document.getElementById('gameArea').style.display = 'flex';
+    document.getElementById('gameArea').style.flexDirection = 'column';
+    document.getElementById('gameArea').style.alignItems = 'center';
+    newQuestion();
+  }
+
+  function newQuestion() {
+    answering = false;
+    const maxNum = level === 1 ? 5 : 10;
+    currentNum = 1 + Math.floor(Math.random() * maxNum);
+    currentAnswer = currentNum * 2;
+
+    // Update question display
+    document.getElementById('qNum').textContent = currentNum;
+    document.getElementById('qNum2').textContent = currentNum;
+    document.getElementById('qMark').textContent = '?';
+    document.getElementById('qMark').className = 'qmark';
+    document.getElementById('questionEmoji').textContent = pick(emojis.think);
+
+    // Build dots
+    buildDots(currentNum);
+
+    // Generate answers
+    const answers = generateAnswers(currentAnswer, maxNum);
+    const grid = document.getElementById('answersGrid');
+    grid.innerHTML = '';
+    answers.forEach((ans, i) => {
+      const btn = document.createElement('button');
+      btn.className = `answer-btn btn-color-${i}`;
+      btn.textContent = ans;
+      btn.onclick = () => checkAnswer(ans, btn);
+      grid.appendChild(btn);
+    });
+  }
+
+  function buildDots(num) {
+    const container = document.getElementById('dotsDisplay');
+    container.innerHTML = '';
+
+    const leftGroup = document.createElement('div');
+    leftGroup.className = 'dot-group';
+    for (let i = 0; i < num; i++) {
+      const dot = document.createElement('div');
+      dot.className = 'dot dot-left';
+      dot.style.animationDelay = (i * 0.06) + 's';
+      leftGroup.appendChild(dot);
+    }
+
+    const plus = document.createElement('div');
+    plus.className = 'dot-plus';
+    plus.textContent = '+';
+
+    const rightGroup = document.createElement('div');
+    rightGroup.className = 'dot-group';
+    for (let i = 0; i < num; i++) {
+      const dot = document.createElement('div');
+      dot.className = 'dot dot-right';
+      dot.style.animationDelay = ((num + i) * 0.06) + 's';
+      rightGroup.appendChild(dot);
+    }
+
+    container.appendChild(leftGroup);
+    container.appendChild(plus);
+    container.appendChild(rightGroup);
+  }
+
+  function generateAnswers(correct, maxNum) {
+    const opts = new Set([correct]);
+    // Add nearby wrong answers
+    const possibleWrong = [];
+    for (let i = 2; i <= maxNum * 2; i++) {
+      if (i !== correct) possibleWrong.push(i);
+    }
+    // Prioritize close numbers
+    possibleWrong.sort((a, b) => Math.abs(a - correct) - Math.abs(b - correct));
+
+    while (opts.size < 4 && possibleWrong.length > 0) {
+      // Pick from close numbers with some randomness
+      const pool = possibleWrong.splice(0, Math.min(6, possibleWrong.length));
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      opts.add(pick);
+      // Put rest back
+      const idx = pool.indexOf(pick);
+      pool.splice(idx, 1);
+      possibleWrong.unshift(...pool);
+    }
+
+    return shuffle([...opts]);
+  }
+
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function checkAnswer(ans, btn) {
+    if (answering) return;
+    answering = true;
+
+    const buttons = document.querySelectorAll('.answer-btn');
+    buttons.forEach(b => b.disabled = true);
+
+    if (ans === currentAnswer) {
+      // Correct!
+      btn.classList.add('correct-flash');
+      streak++;
+      totalCorrect++;
+      correctCount++;
+
+      document.getElementById('qMark').textContent = currentAnswer;
+      document.getElementById('qMark').className = '';
+      document.getElementById('qMark').style.color = 'var(--green)';
+
+      document.getElementById('streakNum').textContent = streak;
+      document.getElementById('correctNum').textContent = totalCorrect;
+
+      showFeedback(pick(correctPhrases), pick(emojis.happy), true);
+      miniConfetti();
+
+      // Update progress
+      updateProgress();
+
+      setTimeout(() => {
+        document.getElementById('qMark').style.color = '';
+        // Check level up or completion
+        if (level === 1 && correctCount >= LEVEL_UP_THRESHOLD) {
+          showLevelUp();
+        } else if (level === 2 && correctCount >= LEVEL_2_COMPLETE) {
+          showCompleted();
+        } else {
+          newQuestion();
+        }
+      }, 1100);
+
+    } else {
+      // Wrong
+      btn.classList.add('wrong-flash');
+      streak = 0;
+      document.getElementById('streakNum').textContent = 0;
+      showFeedback(pick(wrongPhrases), pick(emojis.wrong), false);
+
+      // Highlight correct button
+      setTimeout(() => {
+        buttons.forEach(b => {
+          if (parseInt(b.textContent) === currentAnswer) {
+            b.classList.add('correct-flash');
+          }
+        });
+      }, 500);
+
+      setTimeout(() => {
+        newQuestion();
+      }, 1500);
+    }
+  }
+
+  function updateProgress() {
+    const max = level === 1 ? LEVEL_UP_THRESHOLD : LEVEL_2_COMPLETE;
+    const pct = Math.min(100, (correctCount / max) * 100);
+    document.getElementById('progressFill').style.width = pct + '%';
+    document.getElementById('progressCount').textContent = `${Math.min(correctCount, max)} / ${max}`;
+
+    if (level === 1) {
+      document.getElementById('progressLabel').textContent = 'Rätt till nästa nivå';
+    } else {
+      document.getElementById('progressLabel').textContent = 'Rätt till mästare';
+    }
+  }
+
+  function showFeedback(text, emoji, isCorrect) {
+    const fb = document.getElementById('feedback');
+    const fbText = document.getElementById('feedbackText');
+    fbText.textContent = emoji + ' ' + text;
+    fbText.style.color = isCorrect ? 'var(--green)' : 'var(--red)';
+    fb.classList.add('show');
+    setTimeout(() => fb.classList.remove('show'), 900);
+  }
+
+  function miniConfetti() {
+    const container = document.getElementById('confettiContainer');
+    const colors = ['#ff6b9d', '#ffd166', '#06d6a0', '#118ab2', '#a855f7', '#ff8c42'];
+    for (let i = 0; i < 20; i++) {
+      const c = document.createElement('div');
+      c.className = 'confetti';
+      c.style.left = (20 + Math.random() * 60) + '%';
+      c.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+      c.style.animationDuration = (1 + Math.random() * 1.5) + 's';
+      c.style.animationDelay = (Math.random() * 0.3) + 's';
+      c.style.width = (6 + Math.random() * 8) + 'px';
+      c.style.height = (6 + Math.random() * 8) + 'px';
+      c.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+      container.appendChild(c);
+      setTimeout(() => c.remove(), 3000);
+    }
+  }
+
+  function bigConfetti() {
+    const container = document.getElementById('confettiContainer');
+    const colors = ['#ff6b9d', '#ffd166', '#06d6a0', '#118ab2', '#a855f7', '#ff8c42', '#ef476f'];
+    for (let i = 0; i < 60; i++) {
+      const c = document.createElement('div');
+      c.className = 'confetti';
+      c.style.left = (Math.random() * 100) + '%';
+      c.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+      c.style.animationDuration = (1.5 + Math.random() * 2) + 's';
+      c.style.animationDelay = (Math.random() * 0.8) + 's';
+      c.style.width = (8 + Math.random() * 12) + 'px';
+      c.style.height = (8 + Math.random() * 12) + 'px';
+      c.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+      container.appendChild(c);
+      setTimeout(() => c.remove(), 4000);
+    }
+  }
+
+  function showLevelUp() {
+    bigConfetti();
+    document.getElementById('levelUpOverlay').classList.add('show');
+  }
+
+  function goLevel2() {
+    level = 2;
+    correctCount = 0;
+    document.getElementById('levelUpOverlay').classList.remove('show');
+    document.getElementById('levelBadge').textContent = '🔥 Nivå 2 — Dubblor 1–10';
+    document.getElementById('levelBadge').className = 'level-badge level-2';
+    updateProgress();
+    newQuestion();
+  }
+
+  function showCompleted() {
+    bigConfetti();
+    setTimeout(() => {
+      document.getElementById('gameArea').style.display = 'none';
+      document.getElementById('completedScreen').style.display = 'block';
+      bigConfetti();
+    }, 500);
+  }
+
+  function resetGame() {
+    level = 1;
+    correctCount = 0;
+    streak = 0;
+    totalCorrect = 0;
+    document.getElementById('streakNum').textContent = '0';
+    document.getElementById('correctNum').textContent = '0';
+    document.getElementById('levelBadge').textContent = '⭐ Nivå 1 — Dubblor 1–5';
+    document.getElementById('levelBadge').className = 'level-badge level-1';
+    document.getElementById('completedScreen').style.display = 'none';
+    document.getElementById('gameArea').style.display = 'flex';
+    document.getElementById('gameArea').style.flexDirection = 'column';
+    document.getElementById('gameArea').style.alignItems = 'center';
+    updateProgress();
+    newQuestion();
+  }
+</script>
+
+</body>
+</html>
